@@ -6,12 +6,18 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QQmlContext>
+#include <QQmlEngine>
+#include <QQuickImageProvider>
+#include <QUrl>
 
 #include "Application.h"
 #include "InstanceList.h"
-#include "minecraft/MinecraftInstance.h"
+#include "icons/IconList.h"
+#include "minecraft/auth/AccountList.h"
+#include "minecraft/auth/MinecraftAccount.h"
 
-static QString minecraftVersion(const QString& root)
+namespace {
+QString minecraftVersion(const QString& root)
 {
     QFile file(root + "/mmc-pack.json");
     if (!file.open(QIODevice::ReadOnly))
@@ -25,6 +31,23 @@ static QString minecraftVersion(const QString& root)
     return {};
 }
 
+class IconProvider : public QQuickImageProvider {
+   public:
+    IconProvider() : QQuickImageProvider(QQuickImageProvider::Pixmap) {}
+    QPixmap requestPixmap(const QString& id, QSize* size, const QSize& requested) override
+    {
+        const QSize wanted = requested.isValid() ? requested : QSize(64, 64);
+        QIcon icon = APPLICATION->icons()->getIcon(QUrl::fromPercentEncoding(id.toUtf8()));
+        if (icon.isNull())
+            icon = APPLICATION->icons()->getIcon("default");
+        const QPixmap pixmap = icon.pixmap(wanted);
+        if (size)
+            *size = pixmap.size();
+        return pixmap;
+    }
+};
+}  // namespace
+
 AeroHome::AeroHome(QWidget* parent) : QQuickWidget(parent)
 {
     Q_INIT_RESOURCE(aero);
@@ -34,7 +57,9 @@ AeroHome::AeroHome(QWidget* parent) : QQuickWidget(parent)
     connect(list, &QAbstractItemModel::rowsInserted, this, &AeroHome::changed);
     connect(list, &QAbstractItemModel::rowsRemoved, this, &AeroHome::changed);
     connect(list, &QAbstractItemModel::modelReset, this, &AeroHome::changed);
+    connect(APPLICATION->accounts(), &AccountList::defaultAccountChanged, this, &AeroHome::changed);
 
+    engine()->addImageProvider("aeroicons", new IconProvider);
     setResizeMode(QQuickWidget::SizeRootObjectToView);
     rootContext()->setContextProperty("aero", this);
     setSource(QUrl("qrc:/aero/AeroHome.qml"));
@@ -48,9 +73,19 @@ QVariantList AeroHome::instances() const
         auto* instance = list->at(i);
         result << QVariantMap{ { "id", instance->id() },
                                { "name", instance->name() },
-                               { "version", minecraftVersion(instance->instanceRoot()) } };
+                               { "version", minecraftVersion(instance->instanceRoot()) },
+                               { "icon", instance->iconKey() },
+                               { "group", list->getInstanceGroup(instance->id()) },
+                               { "lastPlayed", instance->lastLaunch() },
+                               { "playtime", qint64(instance->totalTimePlayed()) } };
     }
     return result;
+}
+
+QString AeroHome::accountName() const
+{
+    auto account = APPLICATION->accounts()->defaultAccount();
+    return account ? account->profileName() : QString();
 }
 
 void AeroHome::play(const QString& id)
