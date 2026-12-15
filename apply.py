@@ -3,6 +3,10 @@ import pathlib, shutil, sys
 
 root = pathlib.Path(sys.argv[1]) / "launcher"
 here = pathlib.Path(__file__).parent / "files"
+for name, marker in [("AeroHome.h", "addInstanceRequested"), ("AeroHome.cpp", "IconProvider"), ("AeroHome.qml", "Continue playing")]:
+    path = here / name
+    if not path.is_file() or marker not in path.read_text(encoding="utf-8"):
+        sys.exit(f"files/{name} is missing or outdated. Upload the newest version into the 'files' folder.")
 window = root / "ui" / "MainWindow.cpp"
 cmake = root / "CMakeLists.txt"
 
