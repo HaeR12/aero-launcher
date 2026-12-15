@@ -13,7 +13,7 @@ if "AeroHome" not in code:
     if anchor not in code or include not in code:
         sys.exit("MainWindow.cpp has changed; nothing was modified.")
     code = code.replace(include, include + '\n#include "ui/aero/AeroHome.h"', 1)
-    code = code.replace(anchor, anchor + "\n        view->hide();\n        ui->horizontalLayout->addWidget(new AeroHome(ui->centralWidget));", 1)
+    code = code.replace(anchor, anchor + "\n        view->hide();\n        auto* aeroHome = new AeroHome(ui->centralWidget);\n        ui->horizontalLayout->addWidget(aeroHome);\n        connect(aeroHome, &AeroHome::addInstanceRequested, ui->actionAddInstance, &QAction::trigger);\n        connect(aeroHome, &AeroHome::settingsRequested, ui->actionSettings, &QAction::trigger);", 1)
     window.write_text(code, encoding="utf-8")
 
 target = root / "ui" / "aero"
