@@ -2,7 +2,7 @@ name: Build Aero Launcher (Windows)
 on: [push, workflow_dispatch]
 jobs:
   windows:
-    runs-on: windows-latest
+    runs-on: windows-2022
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Get Prism Launcher source
@@ -21,9 +21,14 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.15'
       - uses: jurplel/install-qt-action@v4.5.0
         with:
           version: 6.11.2
+          setup-python: false
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@16db45a70b5905ad596941b223469bc86a56901e
           modules: qtimageformats qtnetworkauth
       - name: Build
         working-directory: prism
