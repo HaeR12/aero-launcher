@@ -10,9 +10,10 @@ Rectangle {
     readonly property color glass: "#a6142238"
     readonly property color edge: "#335f8fd0"
     property bool listMode: false
+    property string query: ""
     property var closed: []
     property var recent: aero.instances.filter(i => i.lastPlayed > 0).sort((a, b) => b.lastPlayed - a.lastPlayed)
-    property var filtered: aero.instances.filter(i => i.name.toLowerCase().includes(search.text.toLowerCase()))
+    property var filtered: aero.instances.filter(i => i.name.toLowerCase().includes(query.toLowerCase()))
     property var groups: [...new Set(filtered.map(i => i.group || "Ungrouped"))].sort()
     property int totalSeconds: aero.instances.reduce((sum, i) => sum + i.playtime, 0)
 
@@ -51,11 +52,11 @@ Rectangle {
         }
     }
 
-    RowLayout {
-        anchors.fill: parent; anchors.margins: 14; spacing: 14
-
+    Component {
+        id: railC
+        Item {
         Glass {
-            Layout.preferredWidth: 68; Layout.fillHeight: true
+            anchors.fill: parent; anchors.margins: 14
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: 10; spacing: 10
                 ListView {
@@ -74,38 +75,13 @@ Rectangle {
             }
         }
 
-        Glass {
-            Layout.preferredWidth: 250; Layout.fillHeight: true
-            ColumnLayout {
-                anchors.fill: parent; anchors.margins: 16; spacing: 14
-                RowLayout {
-                    spacing: 12
-                    Rectangle { width: 46; height: 46; radius: 23; color: root.accent
-                        Txt { anchors.centerIn: parent; text: (aero.accountName || "?").charAt(0).toUpperCase(); font.bold: true; font.pixelSize: 20 } }
-                    ColumnLayout { spacing: 0; Layout.fillWidth: true
-                        Txt { text: aero.accountName || "No account"; font.bold: true; Layout.fillWidth: true }
-                        Txt { text: "Microsoft"; color: root.muted; font.pixelSize: 12 } }
-                }
-                Rectangle { Layout.fillWidth: true; height: 1; color: root.edge }
-                Txt { text: aero.instances.length + " instances"; color: root.muted }
-                Txt { text: "Total playtime  " + duration(root.totalSeconds); color: root.muted }
-                Txt { text: "Recently played"; font.bold: true; Layout.topMargin: 8 }
-                Repeater {
-                    model: root.recent.slice(0, 5)
-                    delegate: RowLayout {
-                        required property var modelData
-                        Layout.fillWidth: true; spacing: 10
-                        Icon { inst: modelData; side: 34 }
-                        Txt { text: modelData.name; Layout.fillWidth: true }
-                        Btn { text: "▶"; implicitWidth: 38; onClicked: aero.play(modelData.id) }
-                    }
-                }
-                Item { Layout.fillHeight: true }
-            }
         }
-
+    }
+    Component {
+        id: contentC
+        Item {
         ColumnLayout {
-            Layout.fillWidth: true; Layout.fillHeight: true; spacing: 14
+            anchors.fill: parent; anchors.margins: 14; spacing: 14
 
             Glass {
                 Layout.fillWidth: true; implicitHeight: 160; clip: true
@@ -135,6 +111,7 @@ Rectangle {
                 Txt { text: "Current Instances"; font.pixelSize: 20; font.bold: true }
                 TextField {
                     id: search
+                    onTextChanged: root.query = text
                     Layout.fillWidth: true; Layout.leftMargin: 14; implicitHeight: 38; leftPadding: 14
                     placeholderText: "Filter"; color: root.ink; placeholderTextColor: root.muted
                     background: Rectangle { radius: 10; color: root.glass; border.color: search.activeFocus ? root.accent : root.edge }
@@ -191,5 +168,7 @@ Rectangle {
                 }
             }
         }
+        }
     }
+    Loader { anchors.fill: parent; sourceComponent: aero.part === "rail" ? railC : contentC }
 }

@@ -48,7 +48,7 @@ class IconProvider : public QQuickImageProvider {
 };
 }  // namespace
 
-AeroHome::AeroHome(QWidget* parent) : QQuickWidget(parent)
+AeroHome::AeroHome(const QString& part, QWidget* parent) : QQuickWidget(parent), m_part(part)
 {
     Q_INIT_RESOURCE(aero);
     auto* list = APPLICATION->instances();
@@ -57,7 +57,6 @@ AeroHome::AeroHome(QWidget* parent) : QQuickWidget(parent)
     connect(list, &QAbstractItemModel::rowsInserted, this, &AeroHome::changed);
     connect(list, &QAbstractItemModel::rowsRemoved, this, &AeroHome::changed);
     connect(list, &QAbstractItemModel::modelReset, this, &AeroHome::changed);
-    connect(APPLICATION->accounts(), &AccountList::defaultAccountChanged, this, &AeroHome::changed);
 
     engine()->addImageProvider("aeroicons", new IconProvider);
     setResizeMode(QQuickWidget::SizeRootObjectToView);
@@ -80,12 +79,6 @@ QVariantList AeroHome::instances() const
                                { "playtime", qint64(instance->totalTimePlayed()) } };
     }
     return result;
-}
-
-QString AeroHome::accountName() const
-{
-    auto account = APPLICATION->accounts()->defaultAccount();
-    return account ? account->profileName() : QString();
 }
 
 void AeroHome::play(const QString& id)

@@ -6,15 +6,18 @@
 class AeroHome : public QQuickWidget {
     Q_OBJECT
     Q_PROPERTY(QVariantList instances READ instances NOTIFY changed)
-    Q_PROPERTY(QString accountName READ accountName NOTIFY changed)
+    Q_PROPERTY(QString part READ part CONSTANT)
    public:
-    explicit AeroHome(QWidget* parent = nullptr);
+    AeroHome(const QString& part, QWidget* parent = nullptr);
+    QString part() const { return m_part; }
     QVariantList instances() const;
-    QString accountName() const;
     Q_INVOKABLE void play(const QString& id);
     Q_INVOKABLE void manage(const QString& id);
     Q_INVOKABLE void addInstance() { emit addInstanceRequested(); }
     Q_INVOKABLE void openSettings() { emit settingsRequested(); }
+   private:
+    QString m_part;
+
    signals:
     void changed();
     void addInstanceRequested();
