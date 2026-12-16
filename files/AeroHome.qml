@@ -65,13 +65,27 @@ Rectangle {
                     delegate: Icon {
                         required property var modelData
                         inst: modelData
+                        Rectangle { anchors.fill: parent; anchors.margins: -3; radius: 14; color: "transparent"
+                            border.width: 2; border.color: root.accent; visible: aero.selectedId === modelData.id }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; hoverEnabled: true
-                            onClicked: aero.manage(modelData.id)
+                            onClicked: aero.select(modelData.id)
                             ToolTip.visible: containsMouse; ToolTip.text: modelData.name }
                     }
                 }
-                Btn { text: "+"; Layout.fillWidth: true; onClicked: aero.addInstance() }
-                Btn { text: "⚙"; Layout.fillWidth: true; onClicked: aero.openSettings() }
+                Repeater {
+                    model: [ { k: "add", g: "+", t: "Add" }, { k: "folders", g: "▤", t: "Folders" }, { k: "accounts", g: "☺", t: "Accounts" },
+                             { k: "help", g: "?", t: "Help" }, { k: "menu", g: "☰", t: "Menu" }, { k: "settings", g: "⚙", t: "Settings" } ]
+                    delegate: Button {
+                        id: nb
+                        required property var modelData
+                        Layout.fillWidth: true; implicitHeight: 46
+                        contentItem: Column { spacing: 0
+                            Txt { width: nb.width - 10; horizontalAlignment: Text.AlignHCenter; text: nb.modelData.g; font.pixelSize: 17 }
+                            Txt { width: nb.width - 10; horizontalAlignment: Text.AlignHCenter; text: nb.modelData.t; font.pixelSize: 9; elide: Text.ElideNone; color: root.muted } }
+                        background: Rectangle { radius: 10; color: nb.hovered ? "#3a5a94" : "#22406a"; opacity: nb.down ? 0.7 : 1; border.color: nb.visualFocus ? "white" : root.edge }
+                        onClicked: { const p = nb.mapToItem(null, nb.width, 0); aero.navigate(nb.modelData.k, p.x, p.y) }
+                    }
+                }
             }
         }
 
@@ -151,14 +165,16 @@ Rectangle {
                                         required property var modelData
                                         width: (flow.width - (flow.cols - 1) * 12) / flow.cols; height: 72
                                         radius: 12
-                                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: aero.manage(modelData.id) }
+                                        color: aero.selectedId === modelData.id ? "#cc1f4f8f" : root.glass
+                                        border.color: aero.selectedId === modelData.id ? root.accent : root.edge
+                                        border.width: aero.selectedId === modelData.id ? 2 : 1
+                                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: aero.select(modelData.id) }
                                         RowLayout {
                                             anchors.fill: parent; anchors.margins: 12; spacing: 12
                                             Icon { inst: modelData; side: 44 }
                                             ColumnLayout { spacing: 0; Layout.fillWidth: true
                                                 Txt { text: modelData.name; font.bold: true; Layout.fillWidth: true }
                                                 Txt { text: modelData.version; color: root.muted; font.pixelSize: 12 } }
-                                            Btn { text: "▶"; primary: true; implicitWidth: 40; onClicked: aero.play(modelData.id) }
                                         }
                                     }
                                 }
