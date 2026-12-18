@@ -3,21 +3,40 @@ import pathlib, shutil, sys
 
 root = pathlib.Path(sys.argv[1]) / "launcher"
 here = pathlib.Path(__file__).parent / "files"
-for name, marker in [("AeroHome.h", "navigationRequested"), ("AeroHome.cpp", "m_part(part)"), ("AeroHome.qml", "aero.navigate"), ("AeroSidebar.cpp", "friendAction"), ("AeroSidebar.h", "m_changedConn")]:
+
+for name, marker in [("AeroHome.h", "glass"), ("AeroHome.cpp", "AeroGlass"), ("AeroHome.qml", "root.glass"),
+                     ("AeroSidebar.cpp", "aeroPanel"), ("AeroSidebar.h", "m_friendsTitle"), ("AeroGlass.cpp", "HoverGlow"), ("AeroGlass.h", "addHoverGlow")]:
     path = here / name
     if not path.is_file() or marker not in path.read_text(encoding="utf-8"):
         sys.exit(f"files/{name} is missing or outdated. Upload the newest version into the 'files' folder.")
+
+
+def patch(path, old, new, label):
+    text = path.read_text(encoding="utf-8")
+    if old not in text:
+        sys.exit(f"Upstream changed: could not patch {label} in {path.name}. Nothing was modified for this step.")
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+
 window = root / "ui" / "MainWindow.cpp"
 cmake = root / "CMakeLists.txt"
+skin = root / "ui" / "dialogs" / "skins" / "draw" / "SkinOpenGLWindow.cpp"
 
-code = window.read_text(encoding="utf-8")
-anchor = "ui->horizontalLayout->addWidget(view);"
-include = '#include "MainWindow.h"'
-if "AeroHome" not in code:
-    if anchor not in code or include not in code:
-        sys.exit("MainWindow.cpp has changed; nothing was modified.")
-    code = code.replace(include, include + '\n#include <QMenu>\n#include <QTimer>\n#include "ui/aero/AeroHome.h"\n#include "ui/aero/AeroSidebar.h"', 1)
-    patch = """
+if "AeroHome" not in window.read_text(encoding="utf-8"):
+    patch(window, '#include "MainWindow.h"',
+          '#include "MainWindow.h"\n#include <QColor>\n#include <QMenu>\n#include <QStyle>\n#include <QTimer>\n#include <QToolButton>\n'
+          '#include "ui/aero/AeroGlass.h"\n#include "ui/aero/AeroHome.h"\n#include "ui/aero/AeroSidebar.h"', "includes")
+
+    # The default menu bar / toolbar must never come back (Alt key and settings changes used to show them).
+    patch(window,
+          '    ui->menuBar->setVisible(APPLICATION->settings()->get("MenuBarInsteadOfToolBar").toBool());\n'
+          '    ui->mainToolBar->setVisible(ui->menuBar->isNativeMenuBar() || !APPLICATION->settings()->get("MenuBarInsteadOfToolBar").toBool());',
+          '    ui->menuBar->setVisible(false);\n    ui->mainToolBar->setVisible(false);', "updateMainToolBar")
+    patch(window, "        ui->menuBar->setVisible(!ui->menuBar->isVisible());",
+          "        QMainWindow::keyReleaseEvent(event);", "Alt key menu toggle")
+
+    patch(window, "ui->horizontalLayout->addWidget(view);", """ui->horizontalLayout->addWidget(view);
+        AeroGlass::install();
         view->hide();
         auto* aeroRail = new AeroHome("rail", ui->centralWidget);
         auto* aeroSide = new AeroSidebar(ui->centralWidget);
@@ -60,31 +79,42 @@ if "AeroHome" not in code:
         connect(view->selectionModel(), &QItemSelectionModel::currentChanged, this,
                 [syncSelection](const QModelIndex& current) { syncSelection(current); });
         syncSelection(view->selectionModel()->currentIndex());
-        QTimer::singleShot(0, this, [this] {
-            ui->menuBar->hide();
-            ui->mainToolBar->hide();
-            if (auto* launch = ui->instanceToolBar->widgetForAction(ui->actionLaunchInstance))
-                launch->setStyleSheet(
-                    "QToolButton { background: #1f7bf2; color: white; font-weight: bold; border: 1px solid #5aa2ff; border-radius: 8px; }"
-                    "QToolButton:hover { background: #3b8cff; }"
-                    "QToolButton:disabled { background: #1c3558; color: #6f87a8; border-color: #2a4a75; }");
-        });"""
-    code = code.replace(anchor, anchor + patch, 1)
-    window.write_text(code, encoding="utf-8")
+        // The Launch button lives inside a WideBar wrapper, so find it by its text and give it its own style.
+        auto styleLaunch = [this] {
+            const QString text = ui->actionLaunchInstance->text();
+            for (auto* button : ui->instanceToolBar->findChildren<QToolButton*>()) {
+                if (button->text() == text && button->objectName() != "aeroLaunch") {
+                    button->setObjectName("aeroLaunch");
+                    button->style()->unpolish(button);
+                    button->style()->polish(button);
+                    AeroGlass::addHoverGlow(button, QColor("#1f7bf2"));
+                }
+            }
+        };
+        connect(ui->actionLaunchInstance, &QAction::changed, this, styleLaunch);
+        QTimer::singleShot(0, this, styleLaunch);""", "main layout")
+
+if "AeroGlass" not in cmake.read_text(encoding="utf-8"):
+    with cmake.open("a", encoding="utf-8") as out:
+        out.write("""
+# Aero Launcher home screen and glass theme
+find_package(Qt6 REQUIRED COMPONENTS Quick QuickWidgets QuickControls2)
+target_sources(Launcher_logic PRIVATE ui/aero/AeroHome.cpp ui/aero/AeroSidebar.cpp ui/aero/AeroGlass.cpp ui/aero/aero.qrc)
+set_target_properties(Launcher_logic PROPERTIES AUTOMOC ON AUTORCC ON)
+target_link_libraries(Launcher_logic Qt6::Quick Qt6::QuickWidgets Qt6::QuickControls2)
+if(WIN32)
+    target_link_libraries(Launcher_logic dwmapi)
+endif()
+""")
+
+# Flat, theme-matched background for the 3D skin viewer instead of the blue chessboard.
+patch(skin, "isWhite ? white : black", "baseColor", "chessboard colours")
+patch(skin, "glClearColor(0, 0, 1, 1);", "glClearColor(m_baseColor.redF(), m_baseColor.greenF(), m_baseColor.blueF(), 1);", "clear colour")
 
 target = root / "ui" / "aero"
 target.mkdir(exist_ok=True)
 for f in here.iterdir():
-    shutil.copy(f, target / f.name)
+    if f.is_file():
+        shutil.copy(f, target / f.name)
 (target / "aero.qrc").write_text('<RCC><qresource prefix="/aero"><file>AeroHome.qml</file></qresource></RCC>\n')
-
-if "ui/aero/" not in cmake.read_text(encoding="utf-8"):
-    with cmake.open("a", encoding="utf-8") as out:
-        out.write("""
-# Aero Launcher home screen
-find_package(Qt6 REQUIRED COMPONENTS Quick QuickWidgets QuickControls2)
-target_sources(Launcher_logic PRIVATE ui/aero/AeroHome.cpp ui/aero/AeroSidebar.cpp ui/aero/aero.qrc)
-set_target_properties(Launcher_logic PROPERTIES AUTOMOC ON AUTORCC ON)
-target_link_libraries(Launcher_logic Qt6::Quick Qt6::QuickWidgets Qt6::QuickControls2)
-""")
-print("Aero home screen applied.")
+print("Aero UI applied.")

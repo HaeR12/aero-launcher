@@ -1,0 +1,187 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#include "AeroGlass.h"
+
+#include <QApplication>
+#include <QDialog>
+#include <QEasingCurve>
+#include <QEvent>
+#include <QGraphicsDropShadowEffect>
+#include <QPropertyAnimation>
+#include <QSysInfo>
+#include <QWidget>
+
+#ifdef Q_OS_WIN
+#include <windows.h>
+#include <dwmapi.h>
+#endif
+
+namespace {
+QString glassStyle(bool glass)
+{
+    const QString window = glass ? "rgba(10,20,36,150)" : "#12223b";
+    const QString field = glass ? "rgba(14,26,46,170)" : "#0e1a2e";
+    const QString button = glass ? "rgba(34,64,106,190)" : "#22406a";
+    return QString(R"(
+QDialog, QMainWindow { background-color: %1; color: #eef4ff; }
+QLabel, QCheckBox, QRadioButton, QGroupBox { color: #eef4ff; }
+QToolBar, QStatusBar { background: transparent; border: none; }
+QGroupBox { border: 1px solid rgba(95,143,208,70); border-radius: 12px; margin-top: 12px; padding-top: 10px; }
+QGroupBox::title { subcontrol-origin: margin; left: 12px; padding: 0 4px; }
+QPushButton, QToolButton { background: %3; color: #eef4ff; border: 1px solid rgba(95,143,208,90); border-radius: 8px; padding: 5px 12px; }
+QPushButton:hover, QToolButton:hover { background: rgba(58,90,148,230); }
+QPushButton:pressed, QToolButton:pressed { background: rgba(31,123,242,210); }
+QPushButton:disabled, QToolButton:disabled { color: #6f87a8; background: rgba(28,53,88,140); }
+QPushButton:default { background: #1f7bf2; border-color: #5aa2ff; }
+QPushButton:focus, QToolButton:focus { border-color: #7ab8ff; }
+QLineEdit, QPlainTextEdit, QTextEdit, QSpinBox, QDoubleSpinBox, QComboBox, QAbstractScrollArea {
+    background: %2; color: #eef4ff; border: 1px solid rgba(95,143,208,80); border-radius: 8px; selection-background-color: #1f7bf2; }
+QListView, QTreeView, QTableView { alternate-background-color: rgba(255,255,255,12); gridline-color: rgba(95,143,208,40); }
+QHeaderView::section { background: rgba(20,34,56,200); color: #eef4ff; border: none; padding: 4px; }
+QTabWidget::pane { border: 1px solid rgba(95,143,208,70); border-radius: 10px; }
+QTabBar::tab { background: transparent; color: #93a7c6; padding: 6px 14px; border-radius: 8px; }
+QTabBar::tab:selected { background: rgba(31,123,242,170); color: white; }
+QTabBar::tab:hover:!selected { background: rgba(58,90,148,150); }
+QProgressBar { border: 1px solid rgba(95,143,208,80); border-radius: 8px; text-align: center; color: #eef4ff; background: %2; }
+QProgressBar::chunk { background: #1f7bf2; border-radius: 7px; }
+QScrollBar:vertical { background: transparent; width: 10px; margin: 0; }
+QScrollBar:horizontal { background: transparent; height: 10px; margin: 0; }
+QScrollBar::handle:vertical { background: rgba(147,167,198,110); border-radius: 5px; min-height: 24px; }
+QScrollBar::handle:horizontal { background: rgba(147,167,198,110); border-radius: 5px; min-width: 24px; }
+QScrollBar::handle:hover { background: rgba(147,167,198,180); }
+QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
+QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
+QMenu { background: #12223b; color: #eef4ff; border: 1px solid rgba(95,143,208,90); border-radius: 10px; padding: 4px; }
+QMenu::item { padding: 6px 22px; border-radius: 6px; }
+QMenu::item:selected { background: #1f7bf2; }
+QMenu::separator { height: 1px; background: rgba(95,143,208,60); margin: 4px 8px; }
+QToolTip { background: #12223b; color: #eef4ff; border: 1px solid rgba(95,143,208,90); }
+QToolButton#aeroLaunch { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #3b8cff, stop:1 #1f6fe0); color: white; font-weight: bold;
+    border: 1px solid #7ab8ff; border-radius: 8px; padding: 6px 12px; }
+QToolButton#aeroLaunch:hover { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #5aa2ff, stop:1 #2f80f0); }
+QToolButton#aeroLaunch:pressed { background: #1757b8; border-color: #3b8cff; }
+QToolButton#aeroLaunch:focus { border: 2px solid white; }
+QToolButton#aeroLaunch:disabled { background: rgba(28,53,88,160); color: #6f87a8; border-color: rgba(95,143,208,60); font-weight: normal; }
+QToolButton#aeroLaunch::menu-button { border-left: 1px solid rgba(255,255,255,90); width: 18px; }
+)")
+        .arg(window, field, button);
+}
+
+// Animates the blur radius of a drop shadow while the pointer is over a widget.
+class HoverGlow : public QObject {
+   public:
+    HoverGlow(QWidget* target, const QColor& color) : QObject(target), m_target(target)
+    {
+        m_effect = new QGraphicsDropShadowEffect(target);
+        m_effect->setColor(color);
+        m_effect->setOffset(0, 0);
+        m_effect->setBlurRadius(0);
+        target->setGraphicsEffect(m_effect);
+        m_animation = new QPropertyAnimation(m_effect, "blurRadius", this);
+        m_animation->setDuration(180);
+        target->installEventFilter(this);
+    }
+
+   protected:
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        if (watched == m_target && (event->type() == QEvent::Enter || event->type() == QEvent::Leave)) {
+            m_animation->stop();
+            m_animation->setEndValue(event->type() == QEvent::Enter ? 26.0 : 0.0);
+            m_animation->start();
+        }
+        return false;
+    }
+
+   private:
+    QWidget* m_target;
+    QGraphicsDropShadowEffect* m_effect;
+    QPropertyAnimation* m_animation;
+};
+}  // namespace
+
+void AeroGlass::install()
+{
+    static bool installed = false;
+    if (installed || !qApp)
+        return;
+    installed = true;
+    qApp->installEventFilter(new AeroGlass(qApp));
+}
+
+bool AeroGlass::enabled()
+{
+    static const bool value = [] {
+#ifdef Q_OS_WIN
+        if (qEnvironmentVariable("AERO_GLASS") == "0")
+            return false;
+        const auto parts = QSysInfo::kernelVersion().split('.');
+        return parts.size() >= 3 && parts[2].toInt() >= 22621;  // Windows 11 22H2 or newer
+#else
+        return false;
+#endif
+    }();
+    return value;
+}
+
+void AeroGlass::addHoverGlow(QWidget* widget, const QColor& color)
+{
+    if (widget && !widget->graphicsEffect())
+        new HoverGlow(widget, color);
+}
+
+bool AeroGlass::eligible(QWidget* widget)
+{
+    if (!widget->isWindow() || widget->testAttribute(Qt::WA_DontShowOnScreen))
+        return false;
+    const auto type = widget->windowType();
+    return type == Qt::Window || type == Qt::Dialog;
+}
+
+bool AeroGlass::eventFilter(QObject* watched, QEvent* event)
+{
+    const auto type = event->type();
+    if (type != QEvent::Polish && type != QEvent::Show)
+        return false;
+    auto* widget = qobject_cast<QWidget*>(watched);
+    if (!widget || !eligible(widget))
+        return false;
+
+    if (type == QEvent::Polish && !widget->property("aeroStyled").toBool()) {
+        widget->setProperty("aeroStyled", true);
+        if (enabled())
+            widget->setAttribute(Qt::WA_TranslucentBackground);
+        widget->setStyleSheet(widget->styleSheet() + glassStyle(enabled()));
+    } else if (type == QEvent::Show && widget->property("aeroStyled").toBool() && !widget->property("aeroShown").toBool()) {
+        widget->setProperty("aeroShown", true);
+        applyBackdrop(widget);
+        if (qobject_cast<QDialog*>(widget)) {
+            auto* slide = new QPropertyAnimation(widget, "pos", widget);
+            const QPoint end = widget->pos();
+            slide->setDuration(180);
+            slide->setStartValue(end + QPoint(0, 16));
+            slide->setEndValue(end);
+            slide->setEasingCurve(QEasingCurve::OutCubic);
+            slide->start(QAbstractAnimation::DeleteWhenStopped);
+        }
+    }
+    return false;
+}
+
+void AeroGlass::applyBackdrop(QWidget* widget)
+{
+#ifdef Q_OS_WIN
+    if (!enabled())
+        return;
+    auto hwnd = reinterpret_cast<HWND>(widget->winId());
+    BOOL dark = TRUE;
+    DwmSetWindowAttribute(hwnd, 20, &dark, sizeof(dark));  // DWMWA_USE_IMMERSIVE_DARK_MODE
+    int backdrop = 3;                                      // DWMSBT_TRANSIENTWINDOW (acrylic)
+    const HRESULT result = DwmSetWindowAttribute(hwnd, 38, &backdrop, sizeof(backdrop));  // DWMWA_SYSTEMBACKDROP_TYPE
+    MARGINS margins{ -1, -1, -1, -1 };
+    DwmExtendFrameIntoClientArea(hwnd, &margins);
+    if (FAILED(result))
+        widget->setStyleSheet(widget->styleSheet() + "QDialog, QMainWindow { background-color: #12223b; }");
+#else
+    Q_UNUSED(widget)
+#endif
+}

@@ -30,7 +30,7 @@ class AeroSidebar : public QWidget, public SkinProvider {
     void refreshFriends();
     void friendAction(const QString& type, const QString& name, const QString& profileId);
     void showFriends(const QByteArray& json);
-    void addRow(const QString& text, const QList<QPair<QString, std::function<void()>>>& buttons);
+    void addRow(const QString& name, const QString& subtitle, const QList<QPair<QString, std::function<void()>>>& buttons);
     void fetchImage(const QUrl& url, std::function<void(const QImage&)> done);
     void api(const QByteArray& method, const QString& url, const QByteArray& body, std::function<void(int, QByteArray)> done);
 
@@ -38,6 +38,7 @@ class AeroSidebar : public QWidget, public SkinProvider {
     SkinOpenGLWindow* m_view = nullptr;
     QLabel* m_name;
     QLabel* m_note;
+    QLabel* m_friendsTitle;
     QListWidget* m_capeList;
     QListWidget* m_friendList;
     QLineEdit* m_addEdit;

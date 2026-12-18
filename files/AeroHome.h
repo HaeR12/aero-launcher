@@ -8,10 +8,12 @@ class AeroHome : public QQuickWidget {
     Q_OBJECT
     Q_PROPERTY(QVariantList instances READ instances NOTIFY changed)
     Q_PROPERTY(QString part READ part CONSTANT)
+    Q_PROPERTY(bool glass READ glass CONSTANT)
     Q_PROPERTY(QString selectedId READ selectedId WRITE setSelectedId NOTIFY selectedChanged)
    public:
     AeroHome(const QString& part, QWidget* parent = nullptr);
     QString part() const { return m_part; }
+    bool glass() const;
     QString selectedId() const { return m_selected; }
     void setSelectedId(const QString& id)
     {
