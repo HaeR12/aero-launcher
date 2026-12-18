@@ -10,10 +10,7 @@
 #include <QSysInfo>
 #include <QWidget>
 
-#ifdef Q_OS_WIN
-#include <windows.h>
-#include <dwmapi.h>
-#endif
+#include <QLibrary>
 
 namespace {
 QString glassStyle(bool glass)
@@ -172,14 +169,24 @@ void AeroGlass::applyBackdrop(QWidget* widget)
 #ifdef Q_OS_WIN
     if (!enabled())
         return;
-    auto hwnd = reinterpret_cast<HWND>(widget->winId());
-    BOOL dark = TRUE;
-    DwmSetWindowAttribute(hwnd, 20, &dark, sizeof(dark));  // DWMWA_USE_IMMERSIVE_DARK_MODE
-    int backdrop = 3;                                      // DWMSBT_TRANSIENTWINDOW (acrylic)
-    const HRESULT result = DwmSetWindowAttribute(hwnd, 38, &backdrop, sizeof(backdrop));  // DWMWA_SYSTEMBACKDROP_TYPE
-    MARGINS margins{ -1, -1, -1, -1 };
-    DwmExtendFrameIntoClientArea(hwnd, &margins);
-    if (FAILED(result))
+    // Loaded dynamically: Prism builds with NOGDI, which breaks the regular dwmapi.h header.
+    using SetAttribute = long(__stdcall*)(void*, unsigned long, const void*, unsigned long);
+    using ExtendFrame = long(__stdcall*)(void*, const int*);
+    static QLibrary dwm("dwmapi");
+    auto setAttribute = reinterpret_cast<SetAttribute>(dwm.resolve("DwmSetWindowAttribute"));
+    auto extendFrame = reinterpret_cast<ExtendFrame>(dwm.resolve("DwmExtendFrameIntoClientArea"));
+    if (!setAttribute || !extendFrame) {
+        widget->setStyleSheet(widget->styleSheet() + "QDialog, QMainWindow { background-color: #12223b; }");
+        return;
+    }
+    void* hwnd = reinterpret_cast<void*>(widget->winId());
+    int dark = 1;
+    setAttribute(hwnd, 20, &dark, sizeof(dark));  // DWMWA_USE_IMMERSIVE_DARK_MODE
+    int backdrop = 3;                             // DWMSBT_TRANSIENTWINDOW (acrylic)
+    const long result = setAttribute(hwnd, 38, &backdrop, sizeof(backdrop));  // DWMWA_SYSTEMBACKDROP_TYPE
+    const int margins[4] = { -1, -1, -1, -1 };    // left, right, top, bottom
+    extendFrame(hwnd, margins);
+    if (result < 0)
         widget->setStyleSheet(widget->styleSheet() + "QDialog, QMainWindow { background-color: #12223b; }");
 #else
     Q_UNUSED(widget)

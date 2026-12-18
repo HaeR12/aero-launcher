@@ -102,9 +102,6 @@ find_package(Qt6 REQUIRED COMPONENTS Quick QuickWidgets QuickControls2)
 target_sources(Launcher_logic PRIVATE ui/aero/AeroHome.cpp ui/aero/AeroSidebar.cpp ui/aero/AeroGlass.cpp ui/aero/aero.qrc)
 set_target_properties(Launcher_logic PROPERTIES AUTOMOC ON AUTORCC ON)
 target_link_libraries(Launcher_logic Qt6::Quick Qt6::QuickWidgets Qt6::QuickControls2)
-if(WIN32)
-    target_link_libraries(Launcher_logic dwmapi)
-endif()
 """)
 
 # Flat, theme-matched background for the 3D skin viewer instead of the blue chessboard.

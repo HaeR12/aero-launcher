@@ -155,7 +155,7 @@ void AeroSidebar::api(const QByteArray& method, const QString& url, const QByteA
     auto* reply = m_net->sendCustomRequest(request, method, body);
     connect(reply, &QNetworkReply::finished, this, [this, reply, method, url, body, done] {
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        const auto data = reply->readAll();
+        const auto payload = reply->readAll();
         reply->deleteLater();
         auto account = APPLICATION->accounts()->defaultAccount();
         if (status == 401 && account && !m_retried) {
@@ -166,7 +166,7 @@ void AeroSidebar::api(const QByteArray& method, const QString& url, const QByteA
             return;
         }
         m_retried = false;
-        done(status, data);
+        done(status, payload);
     });
 }
 
@@ -260,10 +260,10 @@ void AeroSidebar::selectCape(const QString& id)
 
 void AeroSidebar::refreshFriends()
 {
-    api("GET", kFriendsUrl, {}, [this](int status, QByteArray data) {
+    api("GET", kFriendsUrl, {}, [this](int status, QByteArray body) {
         if (status == 200) {
             m_note->clear();
-            showFriends(data);
+            showFriends(body);
         } else {
             m_friendList->clear();
             m_note->setText(status == 401 ? tr("Session expired. Launch a game or sign in again.") : tr("Friends unavailable (HTTP %1).").arg(status));
