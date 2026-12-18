@@ -18,6 +18,7 @@
 #include <QVBoxLayout>
 
 #include "AeroGlass.h"
+#include "AeroHome.h"
 #include "Application.h"
 #include "minecraft/auth/AccountList.h"
 #include "minecraft/auth/MinecraftAccount.h"
@@ -31,54 +32,69 @@ AeroSidebar::AeroSidebar(QWidget* parent) : QWidget(parent), m_net(new QNetworkA
 {
     setObjectName("aeroSidebar");
     const bool glass = AeroGlass::enabled();
-    const QString fill = glass ? "rgba(14,26,46,115)" : "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #1a2f50, stop:1 #0c182b)";
+    const QString fill = glass ? "rgba(14,26,46,150)" : "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #1a2f50, stop:1 #0c182b)";
     setStyleSheet(QString(
-        "#aeroPanel { background: %1; border: 1px solid rgba(95,143,208,60); border-radius: 16px; }"
-        "#aeroPanel QLabel { color: #eef4ff; background: transparent; }"
-        "#aeroPanel QLabel#aeroSection { color: #93a7c6; font-size: 10px; font-weight: bold; letter-spacing: 1px; }"
+        "#aeroPanel { background: %1; border: 1px solid rgba(255,255,255,30); border-radius: 16px; }"
+        "#aeroDivider { background: rgba(255,255,255,26); border: none; }"
+        "#aeroPanel QLabel { color: #e8f0ff; background: transparent; }"
+        "#aeroPanel QLabel#aeroSection { color: #93a7c6; font-size: 10px; font-weight: 600; letter-spacing: 1px; }"
         "#aeroPanel QLabel#aeroSub { color: #93a7c6; font-size: 11px; }"
-        "#aeroPanel QLineEdit, #aeroPanel QListWidget { background: rgba(10,20,36,150); color: #eef4ff;"
-        " border: 1px solid rgba(95,143,208,70); border-radius: 10px; padding: 4px; }"
+        "#aeroPanel QLineEdit, #aeroPanel QListWidget { background: rgba(10,20,36,140); color: #e8f0ff;"
+        " border: 1px solid rgba(255,255,255,30); border-radius: 8px; padding: 4px; }"
+        "#aeroPanel QLineEdit:focus { border-color: #1f7bf2; }"
         "#aeroPanel QListWidget::item { border-radius: 8px; }"
-        "#aeroPanel QListWidget::item:hover { background: rgba(58,90,148,90); }"
+        "#aeroPanel QListWidget::item:hover { background: rgba(255,255,255,18); }"
         "#aeroPanel QListWidget::item:selected { background: rgba(31,123,242,150); }"
-        "#aeroPanel QPushButton { background: rgba(34,64,106,200); color: #eef4ff; border: 1px solid rgba(95,143,208,80);"
+        "#aeroPanel QPushButton { background: rgba(255,255,255,18); color: #e8f0ff; border: 1px solid rgba(255,255,255,36);"
         " border-radius: 8px; padding: 5px 10px; }"
-        "#aeroPanel QPushButton:hover { background: rgba(58,90,148,235); }"
-        "#aeroPanel QPushButton:pressed { background: #1f7bf2; }"
+        "#aeroPanel QPushButton:hover { background: rgba(255,255,255,34); border-color: rgba(255,255,255,70); }"
+        "#aeroPanel QPushButton:pressed { background: rgba(255,255,255,48); }"
         "#aeroPanel QScrollBar:horizontal { height: 6px; background: transparent; margin: 0; }"
         "#aeroPanel QScrollBar::handle:horizontal { background: rgba(147,167,198,120); border-radius: 3px; min-width: 20px; }"
         "#aeroPanel QScrollBar::add-line, #aeroPanel QScrollBar::sub-line { width: 0; }").arg(fill));
 
     auto* outer = new QVBoxLayout(this);
-    outer->setContentsMargins(0, 14, 0, 14);
+    outer->setContentsMargins(14, 14, 0, 14);
     auto* panel = new QFrame(this);
     panel->setObjectName("aeroPanel");
     outer->addWidget(panel);
-    auto* layout = new QVBoxLayout(panel);
+    // One continuous card: icon rail | divider | details. Everything shares the same top and bottom edge.
+    auto* row = new QHBoxLayout(panel);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->setSpacing(0);
+    m_rail = new AeroHome("rail", panel);
+    m_rail->setFixedWidth(76);
+    row->addWidget(m_rail);
+    auto* divider = new QFrame(panel);
+    divider->setObjectName("aeroDivider");
+    divider->setFixedWidth(1);
+    row->addWidget(divider);
+    auto* body = new QWidget(panel);
+    row->addWidget(body, 1);
+    auto* layout = new QVBoxLayout(body);
     layout->setContentsMargins(14, 14, 14, 14);
     layout->setSpacing(8);
 
-    m_name = new QLabel(panel);
+    m_name = new QLabel(body);
     m_name->setStyleSheet("font-size: 17px; font-weight: bold;");
     layout->addWidget(m_name);
-    auto* provider = new QLabel(tr("Microsoft account"), panel);
+    auto* provider = new QLabel(tr("Microsoft account"), body);
     provider->setObjectName("aeroSub");
     layout->addWidget(provider);
 
     if (SkinOpenGLWindow::hasOpenGL()) {
         m_view = new SkinOpenGLWindow(this, QColor("#101e34"));
-        auto* container = QWidget::createWindowContainer(m_view, panel);
-        container->setMinimumHeight(260);
+        auto* container = QWidget::createWindowContainer(m_view, body);
+        container->setMinimumHeight(160);
         layout->addWidget(container, 3);
     } else {
-        layout->addWidget(new QLabel(tr("3D preview needs OpenGL."), panel));
+        layout->addWidget(new QLabel(tr("3D preview needs OpenGL."), body));
     }
 
-    auto* capeTitle = new QLabel(tr("CAPE"), panel);
+    auto* capeTitle = new QLabel(tr("CAPE"), body);
     capeTitle->setObjectName("aeroSection");
     layout->addWidget(capeTitle);
-    m_capeList = new QListWidget(panel);
+    m_capeList = new QListWidget(body);
     m_capeList->setViewMode(QListView::IconMode);
     m_capeList->setFlow(QListView::LeftToRight);
     m_capeList->setWrapping(false);
@@ -90,18 +106,18 @@ AeroSidebar::AeroSidebar(QWidget* parent) : QWidget(parent), m_net(new QNetworkA
     connect(m_capeList, &QListWidget::itemClicked, this, [this](QListWidgetItem* item) { selectCape(item->data(Qt::UserRole).toString()); });
 
     auto* friendsHeader = new QHBoxLayout;
-    m_friendsTitle = new QLabel(tr("FRIENDS"), panel);
+    m_friendsTitle = new QLabel(tr("FRIENDS"), body);
     m_friendsTitle->setObjectName("aeroSection");
     friendsHeader->addWidget(m_friendsTitle, 1);
-    auto* reload = new QPushButton(tr("Refresh"), panel);
+    auto* reload = new QPushButton(tr("Refresh"), body);
     friendsHeader->addWidget(reload);
     layout->addLayout(friendsHeader);
     connect(reload, &QPushButton::clicked, this, &AeroSidebar::refreshFriends);
 
     auto* addRowLayout = new QHBoxLayout;
-    m_addEdit = new QLineEdit(panel);
+    m_addEdit = new QLineEdit(body);
     m_addEdit->setPlaceholderText(tr("Add a friend by username"));
-    auto* addButton = new QPushButton(tr("Add"), panel);
+    auto* addButton = new QPushButton(tr("Add"), body);
     addRowLayout->addWidget(m_addEdit, 1);
     addRowLayout->addWidget(addButton);
     layout->addLayout(addRowLayout);
@@ -114,12 +130,13 @@ AeroSidebar::AeroSidebar(QWidget* parent) : QWidget(parent), m_net(new QNetworkA
     connect(addButton, &QPushButton::clicked, this, addFriend);
     connect(m_addEdit, &QLineEdit::returnPressed, this, addFriend);
 
-    m_friendList = new QListWidget(panel);
+    m_friendList = new QListWidget(body);
     m_friendList->setSelectionMode(QAbstractItemView::NoSelection);
     m_friendList->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_friendList->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    m_friendList->setMinimumHeight(70);
     layout->addWidget(m_friendList, 2);
-    m_note = new QLabel(panel);
+    m_note = new QLabel(body);
     m_note->setObjectName("aeroSub");
     m_note->setWordWrap(true);
     layout->addWidget(m_note);

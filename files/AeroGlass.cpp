@@ -6,7 +6,9 @@
 #include <QEasingCurve>
 #include <QEvent>
 #include <QGraphicsDropShadowEffect>
+#include <QPalette>
 #include <QPropertyAnimation>
+#include <QToolButton>
 #include <QSysInfo>
 #include <QWidget>
 
@@ -15,21 +17,24 @@
 namespace {
 QString glassStyle(bool glass)
 {
-    const QString window = glass ? "rgba(10,20,36,150)" : "#12223b";
+    const QString window = glass ? "rgba(10,20,36,175)" : "#12223b";
     const QString field = glass ? "rgba(14,26,46,170)" : "#0e1a2e";
-    const QString button = glass ? "rgba(34,64,106,190)" : "#22406a";
+    const QString button = glass ? "rgba(255,255,255,18)" : "rgba(255,255,255,18)";
     return QString(R"(
 QDialog, QMainWindow { background-color: %1; color: #eef4ff; }
 QLabel, QCheckBox, QRadioButton, QGroupBox { color: #eef4ff; }
 QToolBar, QStatusBar { background: transparent; border: none; }
 QGroupBox { border: 1px solid rgba(95,143,208,70); border-radius: 12px; margin-top: 12px; padding-top: 10px; }
 QGroupBox::title { subcontrol-origin: margin; left: 12px; padding: 0 4px; }
-QPushButton, QToolButton { background: %3; color: #eef4ff; border: 1px solid rgba(95,143,208,90); border-radius: 8px; padding: 5px 12px; }
-QPushButton:hover, QToolButton:hover { background: rgba(58,90,148,230); }
-QPushButton:pressed, QToolButton:pressed { background: rgba(31,123,242,210); }
-QPushButton:disabled, QToolButton:disabled { color: #6f87a8; background: rgba(28,53,88,140); }
-QPushButton:default { background: #1f7bf2; border-color: #5aa2ff; }
-QPushButton:focus, QToolButton:focus { border-color: #7ab8ff; }
+QPushButton, QToolButton { background: rgba(255,255,255,18); color: #e8f0ff; border: 1px solid rgba(255,255,255,36); border-radius: 8px; padding: 5px 12px; }
+QPushButton:hover, QToolButton:hover { background: rgba(255,255,255,34); border-color: rgba(255,255,255,70); }
+QPushButton:pressed, QToolButton:pressed { background: rgba(255,255,255,48); }
+QPushButton:focus, QToolButton:focus { border: 1px solid #7ab8ff; }
+QPushButton:disabled, QToolButton:disabled { color: rgba(232,240,255,90); background: rgba(255,255,255,8); border-color: rgba(255,255,255,18); }
+QPushButton:default { background: #1f7bf2; border-color: #1f7bf2; color: white; font-weight: 600; }
+QPushButton:default:hover { background: #3b8cff; border-color: #3b8cff; }
+QPushButton:default:pressed { background: #1a68d1; border-color: #1a68d1; }
+QPushButton:default:focus { border: 2px solid white; padding: 4px 11px; }
 QLineEdit, QPlainTextEdit, QTextEdit, QSpinBox, QDoubleSpinBox, QComboBox, QAbstractScrollArea {
     background: %2; color: #eef4ff; border: 1px solid rgba(95,143,208,80); border-radius: 8px; selection-background-color: #1f7bf2; }
 QListView, QTreeView, QTableView { alternate-background-color: rgba(255,255,255,12); gridline-color: rgba(95,143,208,40); }
@@ -52,17 +57,25 @@ QMenu::item { padding: 6px 22px; border-radius: 6px; }
 QMenu::item:selected { background: #1f7bf2; }
 QMenu::separator { height: 1px; background: rgba(95,143,208,60); margin: 4px 8px; }
 QToolTip { background: #12223b; color: #eef4ff; border: 1px solid rgba(95,143,208,90); }
-QToolButton#aeroLaunch { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #3b8cff, stop:1 #1f6fe0); color: white; font-weight: bold;
     border: 1px solid #7ab8ff; border-radius: 8px; padding: 6px 12px; }
-QToolButton#aeroLaunch:hover { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #5aa2ff, stop:1 #2f80f0); }
-QToolButton#aeroLaunch:pressed { background: #1757b8; border-color: #3b8cff; }
-QToolButton#aeroLaunch:focus { border: 2px solid white; }
-QToolButton#aeroLaunch:disabled { background: rgba(28,53,88,160); color: #6f87a8; border-color: rgba(95,143,208,60); font-weight: normal; }
-QToolButton#aeroLaunch::menu-button { border-left: 1px solid rgba(255,255,255,90); width: 18px; }
 )")
         .arg(window, field, button);
 }
 
+}  // namespace
+
+QString AeroGlass::primaryButtonStyle()
+{
+    return QStringLiteral(
+        "QToolButton { background: #1f7bf2; color: white; font-weight: 600; border: 1px solid #1f7bf2; border-radius: 8px; padding: 6px 12px; }"
+        "QToolButton:hover { background: #3b8cff; border-color: #3b8cff; }"
+        "QToolButton:pressed { background: #1a68d1; border-color: #1a68d1; }"
+        "QToolButton:focus { border: 2px solid #ffffff; padding: 5px 11px; }"
+        "QToolButton:disabled { background: rgba(31,123,242,70); border-color: transparent; color: rgba(255,255,255,120); font-weight: normal; }"
+        "QToolButton::menu-button { border: none; border-left: 1px solid rgba(255,255,255,80); width: 20px; }");
+}
+
+namespace {
 // Animates the blur radius of a drop shadow while the pointer is over a widget.
 class HoverGlow : public QObject {
    public:
@@ -126,6 +139,24 @@ void AeroGlass::addHoverGlow(QWidget* widget, const QColor& color)
         new HoverGlow(widget, color);
 }
 
+void AeroGlass::polishChild(QWidget* widget)
+{
+    const char* name = widget->metaObject()->className();
+    if (qstrcmp(name, "PageContainer") == 0) {
+        // Pages are swapped with a QStackedLayout; in a translucent window nothing wiped the area of the page that was
+        // hidden, so old pages stayed visible behind the new one. An opaque background clears it on every repaint.
+        widget->setAutoFillBackground(true);
+        QPalette palette = widget->palette();
+        palette.setColor(QPalette::Window, QColor("#0f1c30"));
+        widget->setPalette(palette);
+    } else if (auto* button = qobject_cast<QToolButton*>(widget)) {
+        // The Launch split button of the instance window is the primary call to action.
+        if (button->popupMode() == QToolButton::MenuButtonPopup && widget->window() &&
+            qstrcmp(widget->window()->metaObject()->className(), "InstanceWindow") == 0)
+            button->setStyleSheet(primaryButtonStyle());
+    }
+}
+
 bool AeroGlass::eligible(QWidget* widget)
 {
     if (!widget->isWindow() || widget->testAttribute(Qt::WA_DontShowOnScreen))
@@ -140,7 +171,13 @@ bool AeroGlass::eventFilter(QObject* watched, QEvent* event)
     if (type != QEvent::Polish && type != QEvent::Show)
         return false;
     auto* widget = qobject_cast<QWidget*>(watched);
-    if (!widget || !eligible(widget))
+    if (!widget)
+        return false;
+    if (type == QEvent::Polish && !widget->isWindow()) {
+        polishChild(widget);
+        return false;
+    }
+    if (!eligible(widget))
         return false;
 
     if (type == QEvent::Polish && !widget->property("aeroStyled").toBool()) {

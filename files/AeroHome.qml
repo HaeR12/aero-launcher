@@ -5,11 +5,12 @@ import QtQuick.Layouts
 Rectangle {
     id: root
     readonly property bool glass: aero.glass
+    readonly property bool railMode: aero.part === "rail"
     readonly property color ink: "#eef4ff"
     readonly property color muted: "#93a7c6"
     readonly property color accent: "#1f7bf2"
-    readonly property color panel: glass ? "#55142238" : "#a6142238"
-    readonly property color edge: "#335f8fd0"
+    readonly property color panel: glass ? "#66142238" : "#a6142238"
+    readonly property color edge: "#24ffffff"
     property bool listMode: false
     property string query: ""
     property var closed: []
@@ -23,30 +24,33 @@ Rectangle {
     function duration(sec) { const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60); return h > 0 ? h + "h " + m + "m" : m + "m" }
     function toggle(g) { closed = closed.includes(g) ? closed.filter(x => x !== g) : [...closed, g] }
 
-    color: glass ? "#33102038" : "transparent"
+    color: railMode ? "transparent" : glass ? "#80102038" : "transparent"
     Rectangle {
-        anchors.fill: parent; visible: !root.glass
+        anchors.fill: parent; visible: !root.glass && !root.railMode
         gradient: Gradient {
             GradientStop { position: 0; color: "#2f4d7a" }
             GradientStop { position: 0.5; color: "#12223b" }
             GradientStop { position: 1; color: "#0a1424" }
         }
     }
-    Rectangle { width: 420; height: 420; radius: 210; x: parent.width - 300; y: -140; color: "#22d8855f" }
-    Rectangle { width: 360; height: 360; radius: 180; x: 160; y: parent.height - 220; color: "#221f7bf2" }
+    Rectangle { visible: !root.railMode; width: 420; height: 420; radius: 210; x: parent.width - 300; y: -140; color: "#22d8855f" }
+    Rectangle { visible: !root.railMode; width: 360; height: 360; radius: 180; x: 160; y: parent.height - 220; color: "#221f7bf2" }
 
     component Txt: Text { color: root.ink; font.pixelSize: 14; elide: Text.ElideRight; textFormat: Text.PlainText }
     component Glass: Rectangle { radius: 16; color: root.panel; border.color: root.edge }
     component Btn: Button {
         id: b
         property bool primary: false
-        scale: down ? 0.96 : hovered ? 1.03 : 1
-        Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-        contentItem: Txt { text: b.text; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+        scale: down ? 0.97 : 1
+        Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+        contentItem: Txt { text: b.text; font.pixelSize: 13; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
         background: Rectangle {
-            implicitHeight: 38; implicitWidth: 80; radius: 10; border.color: b.visualFocus ? "white" : root.edge
-            color: b.primary ? (b.hovered ? "#3b8cff" : root.accent) : (b.hovered ? "#3a5a94" : "#22406a")
-            Behavior on color { ColorAnimation { duration: 140 } }
+            implicitHeight: 36; implicitWidth: 80; radius: 8
+            border.width: b.visualFocus ? 2 : 1
+            border.color: b.visualFocus ? "white" : b.primary ? (b.hovered ? "#3b8cff" : root.accent) : b.hovered ? "#46ffffff" : "#24ffffff"
+            color: b.primary ? (b.down ? "#1a68d1" : b.hovered ? "#3b8cff" : root.accent) : (b.down ? "#30ffffff" : b.hovered ? "#22ffffff" : "#12ffffff")
+            Behavior on color { ColorAnimation { duration: 130 } }
+            Behavior on border.color { ColorAnimation { duration: 130 } }
         }
     }
     component Icon: Item {
@@ -63,10 +67,10 @@ Rectangle {
 
     Component {
         id: railC
-        Glass {
-            anchors.fill: parent; anchors.margins: 14
+        Item {
+            anchors.fill: parent
             ColumnLayout {
-                anchors.fill: parent; anchors.margins: 10; spacing: 10
+                anchors.fill: parent; anchors.margins: 14; spacing: 12
                 ListView {
                     Layout.fillWidth: true; Layout.fillHeight: true; clip: true; spacing: 12
                     model: aero.instances
@@ -89,14 +93,21 @@ Rectangle {
                     delegate: Button {
                         id: nb
                         required property var modelData
-                        Layout.fillWidth: true; implicitHeight: 46
-                        scale: down ? 0.94 : hovered ? 1.05 : 1
-                        Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                        contentItem: Column { spacing: 0
-                            Txt { width: nb.width - 10; horizontalAlignment: Text.AlignHCenter; text: nb.modelData.g; font.pixelSize: 17 }
-                            Txt { width: nb.width - 10; horizontalAlignment: Text.AlignHCenter; text: nb.modelData.t; font.pixelSize: 9; elide: Text.ElideNone; color: root.muted } }
-                        background: Rectangle { radius: 10; border.color: nb.visualFocus ? "white" : root.edge
-                            color: nb.hovered ? "#3a5a94" : "#22406a"; Behavior on color { ColorAnimation { duration: 140 } } }
+                        Layout.alignment: Qt.AlignHCenter
+                        implicitWidth: 48; implicitHeight: 48
+                        scale: down ? 0.94 : 1
+                        Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+                        contentItem: Item {
+                            Column {
+                                anchors.centerIn: parent; spacing: 1
+                                Txt { anchors.horizontalCenter: parent.horizontalCenter; text: nb.modelData.g; font.pixelSize: 17 }
+                                Txt { anchors.horizontalCenter: parent.horizontalCenter; text: nb.modelData.t; font.pixelSize: 9; elide: Text.ElideNone; color: root.muted }
+                            }
+                        }
+                        background: Rectangle { radius: 8
+                            border.width: nb.visualFocus ? 2 : 0; border.color: "white"
+                            color: nb.down ? "#30ffffff" : nb.hovered ? "#22ffffff" : "transparent"
+                            Behavior on color { ColorAnimation { duration: 130 } } }
                         onClicked: { const p = nb.mapToItem(null, nb.width, 0); aero.navigate(nb.modelData.k, p.x, p.y) }
                     }
                 }

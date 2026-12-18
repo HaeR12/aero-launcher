@@ -60,7 +60,7 @@ AeroHome::AeroHome(const QString& part, QWidget* parent) : QQuickWidget(parent),
     connect(list, &QAbstractItemModel::modelReset, this, &AeroHome::changed);
 
     engine()->addImageProvider("aeroicons", new IconProvider);
-    if (glass()) {
+    if (glass() || part == "rail") {
         setAttribute(Qt::WA_TranslucentBackground);
         setClearColor(Qt::transparent);
     }

@@ -2,6 +2,7 @@
 #pragma once
 #include <QColor>
 #include <QObject>
+#include <QString>
 
 class QWidget;
 
@@ -12,6 +13,7 @@ class AeroGlass : public QObject {
     static void install();
     static bool enabled();
     static void addHoverGlow(QWidget* widget, const QColor& color);
+    static QString primaryButtonStyle();
 
    protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
@@ -19,5 +21,6 @@ class AeroGlass : public QObject {
    private:
     explicit AeroGlass(QObject* parent) : QObject(parent) {}
     static bool eligible(QWidget* widget);
+    static void polishChild(QWidget* widget);
     static void applyBackdrop(QWidget* widget);
 };
