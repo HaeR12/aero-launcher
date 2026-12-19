@@ -7,13 +7,9 @@
 class AeroHome : public QQuickWidget {
     Q_OBJECT
     Q_PROPERTY(QVariantList instances READ instances NOTIFY changed)
-    Q_PROPERTY(QString part READ part CONSTANT)
-    Q_PROPERTY(bool glass READ glass CONSTANT)
     Q_PROPERTY(QString selectedId READ selectedId WRITE setSelectedId NOTIFY selectedChanged)
    public:
-    AeroHome(const QString& part, QWidget* parent = nullptr);
-    QString part() const { return m_part; }
-    bool glass() const;
+    explicit AeroHome(QWidget* parent = nullptr);
     QString selectedId() const { return m_selected; }
     void setSelectedId(const QString& id)
     {
@@ -34,7 +30,6 @@ class AeroHome : public QQuickWidget {
     }
     Q_INVOKABLE void navigate(const QString& what, qreal x, qreal y) { emit navigationRequested(what, mapToGlobal(QPoint(int(x), int(y)))); }
    private:
-    QString m_part;
     QString m_selected;
 
    signals:

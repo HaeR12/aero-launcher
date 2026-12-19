@@ -2,6 +2,7 @@
 #pragma once
 #include <QHash>
 #include <QImage>
+#include <QPoint>
 #include <QUrl>
 #include <QWidget>
 #include <functional>
@@ -10,7 +11,6 @@
 #include "minecraft/skins/SkinModel.h"
 #include "ui/dialogs/skins/draw/SkinOpenGLWindow.h"
 
-class AeroHome;
 class QLabel;
 class QLineEdit;
 class QListWidget;
@@ -22,9 +22,16 @@ class AeroSidebar : public QWidget, public SkinProvider {
     explicit AeroSidebar(QWidget* parent = nullptr);
     SkinModel* getSelectedSkin() override { return m_model.get(); }
     QHash<QString, QImage> capes() override { return m_capes; }
-    AeroHome* rail() const { return m_rail; }
+    void setSelectedId(const QString& id);
+
+   signals:
+    void selectRequested(const QString& id);
+    void navigationRequested(const QString& what, const QPoint& globalPos);
 
    private:
+    void applyStyle();
+    void showThemeMenu(const QPoint& pos);
+    void reloadInstances();
     void accountChanged();
     void loadSkin();
     void loadCapes();
@@ -37,7 +44,9 @@ class AeroSidebar : public QWidget, public SkinProvider {
     void api(const QByteArray& method, const QString& url, const QByteArray& body, std::function<void(int, QByteArray)> done);
 
     QNetworkAccessManager* m_net;
-    AeroHome* m_rail = nullptr;
+    QListWidget* m_instances = nullptr;
+    QString m_selected;
+    bool m_reloadPending = false;
     SkinOpenGLWindow* m_view = nullptr;
     QLabel* m_name;
     QLabel* m_note;

@@ -6,21 +6,21 @@
 
 class QWidget;
 
-// Applies the Aero glass theme (acrylic backdrop on Windows 11, translucent styling) to every top-level window.
+// Applies the Aero theme (frosted-glass style sheet, themed title bar, small animations) to every top-level window.
 class AeroGlass : public QObject {
     Q_OBJECT
    public:
     static void install();
-    static bool enabled();
     static void addHoverGlow(QWidget* widget, const QColor& color);
-    static QString primaryButtonStyle();
+    static void markPrimary(QWidget* button);
 
    protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
 
    private:
-    explicit AeroGlass(QObject* parent) : QObject(parent) {}
+    explicit AeroGlass(QObject* parent);
+    void reapplyTheme();
     static bool eligible(QWidget* widget);
     static void polishChild(QWidget* widget);
-    static void applyBackdrop(QWidget* widget);
+    static void applyTitleBar(QWidget* widget);
 };

@@ -10,7 +10,7 @@
 #include <QQuickImageProvider>
 #include <QUrl>
 
-#include "AeroGlass.h"
+#include "AeroTheme.h"
 #include "Application.h"
 #include "InstanceList.h"
 #include "icons/IconList.h"
@@ -49,7 +49,7 @@ class IconProvider : public QQuickImageProvider {
 };
 }  // namespace
 
-AeroHome::AeroHome(const QString& part, QWidget* parent) : QQuickWidget(parent), m_part(part)
+AeroHome::AeroHome(QWidget* parent) : QQuickWidget(parent)
 {
     Q_INIT_RESOURCE(aero);
     auto* list = APPLICATION->instances();
@@ -60,18 +60,10 @@ AeroHome::AeroHome(const QString& part, QWidget* parent) : QQuickWidget(parent),
     connect(list, &QAbstractItemModel::modelReset, this, &AeroHome::changed);
 
     engine()->addImageProvider("aeroicons", new IconProvider);
-    if (glass() || part == "rail") {
-        setAttribute(Qt::WA_TranslucentBackground);
-        setClearColor(Qt::transparent);
-    }
     setResizeMode(QQuickWidget::SizeRootObjectToView);
     rootContext()->setContextProperty("aero", this);
+    rootContext()->setContextProperty("theme", AeroTheme::instance());
     setSource(QUrl("qrc:/aero/AeroHome.qml"));
-}
-
-bool AeroHome::glass() const
-{
-    return AeroGlass::enabled();
 }
 
 QVariantList AeroHome::instances() const

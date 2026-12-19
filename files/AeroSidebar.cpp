@@ -1,25 +1,31 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "AeroSidebar.h"
 
+#include <QActionGroup>
+#include <QFrame>
+#include <QHBoxLayout>
+#include <QIcon>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QFrame>
-#include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QMenu>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QPixmap>
 #include <QPushButton>
 #include <QStandardPaths>
+#include <QTimer>
+#include <QToolButton>
 #include <QVBoxLayout>
 
-#include "AeroGlass.h"
-#include "AeroHome.h"
+#include "AeroTheme.h"
 #include "Application.h"
+#include "InstanceList.h"
+#include "icons/IconList.h"
 #include "minecraft/auth/AccountList.h"
 #include "minecraft/auth/MinecraftAccount.h"
 #include "minecraft/skins/SkinRequests.h"
@@ -30,41 +36,71 @@ static const char* kFriendsUrl = "https://api.minecraftservices.com/friends";
 
 AeroSidebar::AeroSidebar(QWidget* parent) : QWidget(parent), m_net(new QNetworkAccessManager(this))
 {
+    Q_INIT_RESOURCE(aero);
     setObjectName("aeroSidebar");
-    const bool glass = AeroGlass::enabled();
-    const QString fill = glass ? "rgba(14,26,46,150)" : "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #1a2f50, stop:1 #0c182b)";
-    setStyleSheet(QString(
-        "#aeroPanel { background: %1; border: 1px solid rgba(255,255,255,30); border-radius: 16px; }"
-        "#aeroDivider { background: rgba(255,255,255,26); border: none; }"
-        "#aeroPanel QLabel { color: #e8f0ff; background: transparent; }"
-        "#aeroPanel QLabel#aeroSection { color: #93a7c6; font-size: 10px; font-weight: 600; letter-spacing: 1px; }"
-        "#aeroPanel QLabel#aeroSub { color: #93a7c6; font-size: 11px; }"
-        "#aeroPanel QLineEdit, #aeroPanel QListWidget { background: rgba(10,20,36,140); color: #e8f0ff;"
-        " border: 1px solid rgba(255,255,255,30); border-radius: 8px; padding: 4px; }"
-        "#aeroPanel QLineEdit:focus { border-color: #1f7bf2; }"
-        "#aeroPanel QListWidget::item { border-radius: 8px; }"
-        "#aeroPanel QListWidget::item:hover { background: rgba(255,255,255,18); }"
-        "#aeroPanel QListWidget::item:selected { background: rgba(31,123,242,150); }"
-        "#aeroPanel QPushButton { background: rgba(255,255,255,18); color: #e8f0ff; border: 1px solid rgba(255,255,255,36);"
-        " border-radius: 8px; padding: 5px 10px; }"
-        "#aeroPanel QPushButton:hover { background: rgba(255,255,255,34); border-color: rgba(255,255,255,70); }"
-        "#aeroPanel QPushButton:pressed { background: rgba(255,255,255,48); }"
-        "#aeroPanel QScrollBar:horizontal { height: 6px; background: transparent; margin: 0; }"
-        "#aeroPanel QScrollBar::handle:horizontal { background: rgba(147,167,198,120); border-radius: 3px; min-width: 20px; }"
-        "#aeroPanel QScrollBar::add-line, #aeroPanel QScrollBar::sub-line { width: 0; }").arg(fill));
 
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(14, 14, 0, 14);
     auto* panel = new QFrame(this);
     panel->setObjectName("aeroPanel");
     outer->addWidget(panel);
-    // One continuous card: icon rail | divider | details. Everything shares the same top and bottom edge.
+
+    // One continuous card: navigation rail | divider | details. Everything shares the same top and bottom edge.
     auto* row = new QHBoxLayout(panel);
     row->setContentsMargins(0, 0, 0, 0);
     row->setSpacing(0);
-    m_rail = new AeroHome("rail", panel);
-    m_rail->setFixedWidth(76);
-    row->addWidget(m_rail);
+
+    auto* rail = new QWidget(panel);
+    rail->setFixedWidth(76);
+    auto* railLayout = new QVBoxLayout(rail);
+    railLayout->setContentsMargins(14, 14, 14, 14);
+    railLayout->setSpacing(6);
+    m_instances = new QListWidget(rail);
+    m_instances->setObjectName("aeroInstances");
+    m_instances->setViewMode(QListView::IconMode);
+    m_instances->setFlow(QListView::TopToBottom);
+    m_instances->setWrapping(false);
+    m_instances->setMovement(QListView::Static);
+    m_instances->setIconSize(QSize(40, 40));
+    m_instances->setGridSize(QSize(48, 52));
+    m_instances->setUniformItemSizes(true);
+    m_instances->setFrameShape(QFrame::NoFrame);
+    m_instances->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_instances->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    m_instances->setMinimumHeight(60);
+    railLayout->addWidget(m_instances, 1);
+    connect(m_instances, &QListWidget::itemClicked, this, [this](QListWidgetItem* item) { emit selectRequested(item->data(Qt::UserRole).toString()); });
+
+    struct Nav {
+        const char* key;
+        const char* icon;
+        const char* text;
+    };
+    const Nav items[] = { { "add", "plus", "Add" },        { "folders", "folder", "Folders" }, { "accounts", "user-circle", "Accounts" },
+                          { "help", "help-circle", "Help" }, { "menu", "menu-2", "Menu" },        { "theme", "palette", "Theme" },
+                          { "settings", "settings", "Settings" } };
+    for (const auto& item : items) {
+        auto* button = new QToolButton(rail);
+        button->setObjectName("aeroNav");
+        button->setIcon(QIcon(QString(":/aero/icons/%1.svg").arg(item.icon)));
+        button->setIconSize(QSize(20, 20));
+        button->setText(tr(item.text));
+        button->setToolTip(tr(item.text));
+        button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+        button->setFixedSize(48, 48);
+        button->setCursor(Qt::PointingHandCursor);
+        railLayout->addWidget(button, 0, Qt::AlignHCenter);
+        const QString key = item.key;
+        connect(button, &QToolButton::clicked, this, [this, button, key] {
+            const QPoint pos = button->mapToGlobal(QPoint(button->width(), 0));
+            if (key == "theme")
+                showThemeMenu(pos);
+            else
+                emit navigationRequested(key, pos);
+        });
+    }
+    row->addWidget(rail);
+
     auto* divider = new QFrame(panel);
     divider->setObjectName("aeroDivider");
     divider->setFixedWidth(1);
@@ -109,7 +145,11 @@ AeroSidebar::AeroSidebar(QWidget* parent) : QWidget(parent), m_net(new QNetworkA
     m_friendsTitle = new QLabel(tr("FRIENDS"), body);
     m_friendsTitle->setObjectName("aeroSection");
     friendsHeader->addWidget(m_friendsTitle, 1);
-    auto* reload = new QPushButton(tr("Refresh"), body);
+    auto* reload = new QPushButton(body);
+    reload->setIcon(QIcon(":/aero/icons/refresh.svg"));
+    reload->setIconSize(QSize(16, 16));
+    reload->setToolTip(tr("Refresh"));
+    reload->setFixedSize(30, 28);
     friendsHeader->addWidget(reload);
     layout->addLayout(friendsHeader);
     connect(reload, &QPushButton::clicked, this, &AeroSidebar::refreshFriends);
@@ -117,7 +157,11 @@ AeroSidebar::AeroSidebar(QWidget* parent) : QWidget(parent), m_net(new QNetworkA
     auto* addRowLayout = new QHBoxLayout;
     m_addEdit = new QLineEdit(body);
     m_addEdit->setPlaceholderText(tr("Add a friend by username"));
-    auto* addButton = new QPushButton(tr("Add"), body);
+    auto* addButton = new QPushButton(body);
+    addButton->setIcon(QIcon(":/aero/icons/user-plus.svg"));
+    addButton->setIconSize(QSize(16, 16));
+    addButton->setToolTip(tr("Send friend request"));
+    addButton->setFixedSize(34, 30);
     addRowLayout->addWidget(m_addEdit, 1);
     addRowLayout->addWidget(addButton);
     layout->addLayout(addRowLayout);
@@ -141,8 +185,103 @@ AeroSidebar::AeroSidebar(QWidget* parent) : QWidget(parent), m_net(new QNetworkA
     m_note->setWordWrap(true);
     layout->addWidget(m_note);
 
+    applyStyle();
+    connect(AeroTheme::instance(), &AeroTheme::changed, this, &AeroSidebar::applyStyle);
+    auto* list = APPLICATION->instances();
+    connect(list, &InstanceList::instancesChanged, this, &AeroSidebar::reloadInstances);
+    connect(list, &QAbstractItemModel::dataChanged, this, &AeroSidebar::reloadInstances);
+    connect(list, &QAbstractItemModel::rowsInserted, this, &AeroSidebar::reloadInstances);
+    connect(list, &QAbstractItemModel::rowsRemoved, this, &AeroSidebar::reloadInstances);
+    connect(list, &QAbstractItemModel::modelReset, this, &AeroSidebar::reloadInstances);
+    reloadInstances();
+
     connect(APPLICATION->accounts(), &AccountList::defaultAccountChanged, this, &AeroSidebar::accountChanged);
     accountChanged();
+}
+
+void AeroSidebar::applyStyle()
+{
+    auto* theme = AeroTheme::instance();
+    const QString accent = theme->accent().name();
+    const QString accentSoft = AeroTheme::rgba(theme->accent(), 80);
+    setStyleSheet(QString(
+        "#aeroPanel { background: rgba(255,255,255,16); border: 1px solid rgba(255,255,255,34); border-radius: 16px; }"
+        "#aeroDivider { background: rgba(255,255,255,26); border: none; }"
+        "#aeroPanel QLabel { color: #e8f0ff; background: transparent; }"
+        "#aeroPanel QLabel#aeroSection { color: #93a7c6; font-size: 10px; font-weight: 600; letter-spacing: 1px; }"
+        "#aeroPanel QLabel#aeroSub { color: #93a7c6; font-size: 11px; }"
+        "#aeroPanel QLineEdit, #aeroPanel QListWidget { background: rgba(8,16,30,130); color: #e8f0ff;"
+        " border: 1px solid rgba(255,255,255,30); border-radius: 8px; padding: 4px; }"
+        "#aeroPanel QLineEdit:focus { border-color: %1; }"
+        "#aeroPanel QListWidget::item { border-radius: 8px; }"
+        "#aeroPanel QListWidget::item:hover { background: rgba(255,255,255,18); }"
+        "#aeroPanel QListWidget::item:selected { background: %2; }"
+        "#aeroPanel QListWidget#aeroInstances { background: transparent; border: none; padding: 0; }"
+        "#aeroPanel QListWidget#aeroInstances::item { border: 2px solid transparent; border-radius: 12px; }"
+        "#aeroPanel QListWidget#aeroInstances::item:selected { background: %2; border: 2px solid %1; }"
+        "#aeroPanel QPushButton { background: rgba(255,255,255,18); color: #e8f0ff; border: 1px solid rgba(255,255,255,36);"
+        " border-radius: 8px; padding: 4px; }"
+        "#aeroPanel QPushButton:hover { background: rgba(255,255,255,34); border-color: rgba(255,255,255,70); }"
+        "#aeroPanel QPushButton:pressed { background: rgba(255,255,255,48); }"
+        "#aeroPanel QPushButton:focus { border: 1px solid %1; }"
+        "#aeroPanel QToolButton#aeroNav { background: transparent; border: 2px solid transparent; border-radius: 8px; color: #93a7c6; font-size: 9px; padding: 0; }"
+        "#aeroPanel QToolButton#aeroNav:hover { background: rgba(255,255,255,34); color: #e8f0ff; }"
+        "#aeroPanel QToolButton#aeroNav:pressed { background: rgba(255,255,255,48); }"
+        "#aeroPanel QToolButton#aeroNav:focus { border-color: %1; }"
+        "#aeroPanel QScrollBar:horizontal { height: 6px; background: transparent; margin: 0; }"
+        "#aeroPanel QScrollBar::handle:horizontal { background: rgba(147,167,198,120); border-radius: 3px; min-width: 20px; }"
+        "#aeroPanel QScrollBar::add-line, #aeroPanel QScrollBar::sub-line { width: 0; }")
+                      .arg(accent, accentSoft));
+}
+
+void AeroSidebar::showThemeMenu(const QPoint& pos)
+{
+    auto* theme = AeroTheme::instance();
+    QMenu menu(this);
+    auto* group = new QActionGroup(&menu);
+    const auto names = theme->names();
+    for (int i = 0; i < names.size(); ++i) {
+        auto* action = menu.addAction(names[i]);
+        action->setCheckable(true);
+        action->setChecked(i == theme->preset());
+        group->addAction(action);
+        connect(action, &QAction::triggered, this, [theme, i] { theme->setPreset(i); });
+    }
+    menu.exec(pos);
+}
+
+void AeroSidebar::setSelectedId(const QString& id)
+{
+    m_selected = id;
+    const QSignalBlocker blocker(m_instances);
+    for (int i = 0; i < m_instances->count(); ++i) {
+        auto* item = m_instances->item(i);
+        const bool match = item->data(Qt::UserRole).toString() == id;
+        item->setSelected(match);
+        if (match)
+            m_instances->scrollToItem(item);
+    }
+}
+
+void AeroSidebar::reloadInstances()
+{
+    if (m_reloadPending)
+        return;
+    m_reloadPending = true;
+    QTimer::singleShot(0, this, [this] {
+        m_reloadPending = false;
+        auto* list = APPLICATION->instances();
+        m_instances->clear();
+        for (int i = 0; i < list->count(); ++i) {
+            auto* instance = list->at(i);
+            auto* item = new QListWidgetItem(APPLICATION->icons()->getIcon(instance->iconKey()), QString());
+            item->setToolTip(instance->name());
+            item->setData(Qt::UserRole, instance->id());
+            item->setSizeHint(QSize(48, 52));
+            m_instances->addItem(item);
+        }
+        setSelectedId(m_selected);
+    });
 }
 
 void AeroSidebar::accountChanged()
@@ -323,7 +462,10 @@ void AeroSidebar::addRow(const QString& name, const QString& subtitle, const QLi
     }
     layout->addLayout(text, 1);
     for (const auto& [label, action] : buttons) {
-        auto* button = new QPushButton(label, row);
+        auto* button = new QPushButton(row);
+        button->setIcon(QIcon(QString(":/aero/icons/%1.svg").arg(label)));
+        button->setIconSize(QSize(16, 16));
+        button->setToolTip(label == "check" ? tr("Accept") : tr("Remove"));
         button->setFixedSize(30, 28);
         button->setCursor(Qt::PointingHandCursor);
         connect(button, &QPushButton::clicked, this, action);
@@ -353,15 +495,15 @@ void AeroSidebar::showFriends(const QByteArray& json)
     for (const auto& value : list({ "incomingRequests", "incomingFriendRequests" })) {
         const auto [name, id] = read(value);
         addRow(name, tr("Wants to be friends"),
-               { { QStringLiteral("✓"), [this, id] { friendAction("ADD", {}, id); } }, { QStringLiteral("✕"), [this, id] { friendAction("REMOVE", {}, id); } } });
+               { { QStringLiteral("check"), [this, id] { friendAction("ADD", {}, id); } }, { QStringLiteral("x"), [this, id] { friendAction("REMOVE", {}, id); } } });
     }
     for (const auto& value : list({ "friends" })) {
         const auto [name, id] = read(value);
-        addRow(name, {}, { { QStringLiteral("✕"), [this, id] { friendAction("REMOVE", {}, id); } } });
+        addRow(name, {}, { { QStringLiteral("x"), [this, id] { friendAction("REMOVE", {}, id); } } });
     }
     for (const auto& value : list({ "outgoingRequests", "outgoingFriendRequests" })) {
         const auto [name, id] = read(value);
-        addRow(name, tr("Request sent"), { { QStringLiteral("✕"), [this, id] { friendAction("REMOVE", {}, id); } } });
+        addRow(name, tr("Request sent"), { { QStringLiteral("x"), [this, id] { friendAction("REMOVE", {}, id); } } });
     }
     m_friendsTitle->setText(tr("FRIENDS  (%1)").arg(m_friendList->count()));
     if (m_friendList->count() == 0)
